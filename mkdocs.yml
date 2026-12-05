@@ -13,7 +13,7 @@ copyright: '&copy; 2025 Pavel Rakcheev. MIT License.'
 
 theme:
   name: material
-  language: ru
+  language: en
   custom_dir: docs/overrides
   font:
     text: Inter
@@ -101,6 +101,7 @@ extra_css:
 
 nav:
   - Home: index.md
+  - Use Cases: USE_CASES.md
   - Getting Started:
     - Installation: SETUP.md
     - Development: DEVELOPMENT.md
