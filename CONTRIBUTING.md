@@ -1,46 +1,17 @@
 # Contributing to APAS
 
-Спасибо за интерес к проекту! Это экспериментальная песочница
-(`v0.1.0-canary`), поэтому правила простые, но обязательные.
+APAS is an experimental canary snapshot. Documentation corrections, regression tests that use synthetic data, and small fixes with clear verification are particularly welcome.
 
-## Что можно и нельзя
+## Before opening a pull request
 
-**Можно:**
-- Предлагать исправления критичных уязвимостей (см. [SECURITY.md](SECURITY.md)).
-- Документировать баги и ограничения — даже просто комментарий под Issue.
-- Улучшать документацию, README, CI, шаблоны.
-- Описывать идеи новых функций и дизайна.
+1. Read the [project overview](README.md) and the [security policy](SECURITY.md).
+2. Keep the change focused. Use fixtures or mocked APIs so a reviewer does not need a real Telegram account, production tokens, or user records.
+3. For code changes, check the affected files and run relevant tests in an isolated environment. In the PR, state exactly what you checked and what remains unverified.
+4. Describe the change, why it is needed, and how to review it. Link an existing issue if one exists.
 
-**Пока не стоит:**
-- Массово «чинить» известные проблемы v0.1 без обсуждения — многие из них
-  задокументированы в [KNOWN-ISSUES.md](docs/KNOWN-ISSUES.md) и могут быть
-  задуманы как учебный материал.
-- Добавлять секреты, токены, персональные данные. Такие PR будут отклонены.
+Never commit credentials, private messages, exported user data, or screenshots that contain personal information.
 
-## Как внести вклад
+## Reporting problems
 
-1. Форкните репозиторий и создайте ветку:
-   `git checkout -b feature/<краткое-описание>`
-2. Вносите изменения. Придерживайтесь существующего стиля кода (Python 3,
-   docstrings, без лишних комментариев).
-3. **Проверьте перед PR:**
-   ```bash
-   python -m compileall -q .        # синтаксис
-   make check                       # если доступен make
-   ```
-   и убедитесь, что CI проходит (secret scan, pip-audit, syntax).
-4. Откройте PR на ветку `main`. В описании укажите:
-   - что делает изменение;
-   - ссылку на Issue, если есть;
-   - как проверить.
-
-## Сообщение о проблеме
-
-- Для багов и идей используйте [шаблон Issue](https://github.com/pavelrakcheev/APAS-Telegram-Bot/issues/new/choose).
-- Для уязвимостей — приватный [Security Advisory](https://github.com/pavelrakcheev/APAS-Telegram-Bot/security/advisories/new), **не публичный Issue**.
-
-## Правила коммитов
-
-Необязательно, но желательно: краткое сообщение в инфинитиве
-(`docs: ...`, `ci: ...`, `fix: ...`, `feat: ...`). Пример:
-`ci: add secret scan workflow`.
+- For non-security bugs or ideas, use [GitHub Issues](https://github.com/pavelrakcheev/APAS-Telegram-Bot/issues). Include the version and a minimal example using invented data.
+- Report security issues **privately** as described in [SECURITY.md](SECURITY.md). Do not test against a live deployment or other people's accounts.
