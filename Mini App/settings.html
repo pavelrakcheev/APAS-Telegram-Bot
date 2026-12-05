@@ -17,6 +17,7 @@
     <main class="main-content">
         <div class="container">
             <div class="settings-section">
+                <p id="settingsStatus" role="status"></p>
                 <!-- Настройки стриминга -->
                 <div class="setting-group">
                     <h3>🎯 Генерация текста</h3>
@@ -26,7 +27,7 @@
                             <div class="setting-description">Показывать текст по мере генерации или только после завершения</div>
                         </div>
                         <label class="toggle">
-                            <input type="checkbox" id="streamingToggle" onchange="toggleStreaming()">
+                            <input type="checkbox" id="streamingToggle" disabled onchange="toggleStreaming()">
                             <span class="toggle-slider"></span>
                         </label>
                     </div>
@@ -41,7 +42,7 @@
                             <div class="setting-description">Уведомления о новых версиях и функциях</div>
                         </div>
                         <label class="toggle">
-                            <input type="checkbox" id="updatesToggle" onchange="toggleNotification('updates')">
+                            <input type="checkbox" id="updatesToggle" disabled onchange="toggleNotification('updates')">
                             <span class="toggle-slider"></span>
                         </label>
                     </div>
@@ -52,7 +53,7 @@
                             <div class="setting-description">Уведомления о технических изменениях</div>
                         </div>
                         <label class="toggle">
-                            <input type="checkbox" id="changesToggle" onchange="toggleNotification('changes')">
+                            <input type="checkbox" id="changesToggle" disabled onchange="toggleNotification('changes')">
                             <span class="toggle-slider"></span>
                         </label>
                     </div>
@@ -63,7 +64,7 @@
                             <div class="setting-description">Рекламные и информационные сообщения</div>
                         </div>
                         <label class="toggle">
-                            <input type="checkbox" id="promoToggle" onchange="toggleNotification('promo')">
+                            <input type="checkbox" id="promoToggle" disabled onchange="toggleNotification('promo')">
                             <span class="toggle-slider"></span>
                         </label>
                     </div>
@@ -90,11 +91,12 @@
 
     <script>
         // Инициализация Telegram Web App
-        let tg = window.Telegram.WebApp;
-        tg.ready();
+        const tg = window.Telegram?.WebApp;
+        tg?.ready();
 
         // Получение данных пользователя через Telegram Web App API
-        let user = tg.initDataUnsafe?.user;
+        const initData = tg?.initData;
+        const status = document.getElementById("settingsStatus");
 
         // Функции навигации
         function navigateTo(page) {
@@ -107,74 +109,67 @@
             }
         }
 
-        // Загрузка настроек пользователя
-        function loadSettings() {
-            if (user) {
-                fetch(`/api/user-settings?user_id=${user.id}`)
-                    .then(response => response.json())
-                    .then(settings => {
-                        if (!settings.error) {
-                            document.getElementById('streamingToggle').checked = settings.streaming_enabled !== false;
-                            document.getElementById('updatesToggle').checked = settings.updates_enabled !== false;
-                            document.getElementById('changesToggle').checked = settings.changes_enabled !== false;
-                            document.getElementById('promoToggle').checked = settings.promo_enabled !== false;
-                        }
-                    })
-                    .catch(error => {
-                        console.log('Settings load failed:', error);
-                    });
+        const fields = {
+            streaming_enabled: 'streamingToggle',
+            updates_enabled: 'updatesToggle',
+            changes_enabled: 'changesToggle',
+            promo_enabled: 'promoToggle'
+        };
+
+        async function loadSettings() {
+            if (!initData) {
+                status.textContent = 'Откройте настройки из Telegram.';
+                return;
+            }
+            try {
+                const response = await fetch('/api/user-settings', {
+                    headers: { 'X-Telegram-Init-Data': initData },
+                    cache: 'no-store'
+                });
+                if (!response.ok) throw new Error('Settings unavailable');
+                const settings = await response.json();
+                for (const [field, id] of Object.entries(fields)) {
+                    const toggle = document.getElementById(id);
+                    toggle.checked = settings[field] === true;
+                    toggle.disabled = false;
+                }
+            } catch {
+                status.textContent = 'Настройки недоступны. Откройте приложение заново из Telegram.';
             }
         }
 
-        // Переключение стриминга
         function toggleStreaming() {
-            const enabled = document.getElementById('streamingToggle').checked;
-            updateSetting('streaming_enabled', enabled);
+            const toggle = document.getElementById('streamingToggle');
+            updateSetting('streaming_enabled', toggle);
         }
 
-        // Переключение уведомлений
         function toggleNotification(type) {
-            const enabled = document.getElementById(type + 'Toggle').checked;
-            updateSetting(type + '_enabled', enabled);
+            const key = type + '_enabled';
+            if (Object.hasOwn(fields, key)) {
+                updateSetting(key, document.getElementById(fields[key]));
+            }
         }
 
-        // Обновление настройки
-        function updateSetting(settingKey, value) {
-            if (user) {
-                fetch('/api/user-settings', {
+        async function updateSetting(setting, toggle) {
+            const value = toggle.checked;
+            if (!initData) return;
+            toggle.disabled = true;
+            status.textContent = '';
+            try {
+                const response = await fetch('/api/user-settings', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
+                        'X-Telegram-Init-Data': initData
                     },
-                    body: JSON.stringify({
-                        user_id: user.id,
-                        setting: settingKey,
-                        value: value
-                    })
-                })
-                .then(response => response.json())
-                .then(result => {
-                    if (result.error) {
-                        console.log('Setting update failed:', result.error);
-                        // Возвращаем чекбокс в предыдущее состояние
-                        if (settingKey === 'streaming_enabled') {
-                            document.getElementById('streamingToggle').checked = !value;
-                        } else {
-                            const type = settingKey.replace('_enabled', '');
-                            document.getElementById(type + 'Toggle').checked = !value;
-                        }
-                    }
-                })
-                .catch(error => {
-                    console.log('Setting update error:', error);
-                    // Возвращаем чекбокс в предыдущее состояние
-                    if (settingKey === 'streaming_enabled') {
-                        document.getElementById('streamingToggle').checked = !value;
-                    } else {
-                        const type = settingKey.replace('_enabled', '');
-                        document.getElementById(type + 'Toggle').checked = !value;
-                    }
+                    body: JSON.stringify({ setting, value })
                 });
+                if (!response.ok) throw new Error('Settings update rejected');
+            } catch {
+                toggle.checked = !value;
+                status.textContent = 'Не удалось сохранить настройку. Откройте приложение заново из Telegram.';
+            } finally {
+                toggle.disabled = false;
             }
         }
 
@@ -182,7 +177,7 @@
         loadSettings();
 
         // Установка темы в зависимости от Telegram
-        if (tg.colorScheme === 'dark') {
+        if (tg?.colorScheme === 'dark') {
             document.body.classList.add('dark-theme');
         }
     </script>

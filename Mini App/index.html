@@ -45,6 +45,7 @@
                 </div>
                 <div class="profile-details">
                     <span class="label">Дата регистрации:</span> <span id="issRegistrationDate">Загрузка...</span>
+                    <p><span class="label">Город:</span> <span id="issCity">—</span></p>
                 </div>
             </div>
 
@@ -87,8 +88,8 @@
 
     <script>
         // Инициализация Telegram Web App
-        let tg = window.Telegram.WebApp;
-        tg.ready();
+        const tg = window.Telegram?.WebApp;
+        tg?.ready();
 
         // Функции навигации
         function navigateTo(page) {
@@ -102,9 +103,10 @@
         }
 
         // Получение данных пользователя через Telegram Web App API
-        let user = tg.initDataUnsafe?.user;
+        const initData = tg?.initData;
+        const user = tg?.initDataUnsafe?.user;
 
-        if (user) {
+        if (initData && user) {
             // Данные из Telegram
             const telegramName = user.first_name + (user.last_name ? ' ' + user.last_name : '');
             const telegramUsername = '@' + (user.username || 'не указан');
@@ -114,34 +116,24 @@
             document.getElementById('telegramUsername').textContent = telegramUsername;
             document.getElementById('telegramId').textContent = telegramId;
 
-            // Получаем дополнительные данные через API
-            fetch(`/api/user-profile?user_id=${user.id}`)
+            fetch('/api/user-profile', {
+                headers: { 'X-Telegram-Init-Data': initData },
+                cache: 'no-store'
+            })
                 .then(response => {
-                    console.log('API Response status:', response.status);
+                    if (!response.ok) throw new Error('Profile unavailable');
                     return response.json();
                 })
                 .then(data => {
-                    console.log('API Response data:', data);
-                    if (!data.error) {
-                        // Данные из профиля ISS
-                        document.getElementById('issName').textContent = data.name;
-                        document.getElementById('issUsername').textContent = '@' + (data.username || 'не указан');
-                        document.getElementById('issCity').textContent = data.city;
-                        document.getElementById('issRegistrationDate').textContent = new Date(data.registration_date).toLocaleDateString('ru-RU');
-                    } else {
-                        console.log('API Error:', data.error);
-                        // Оставляем значения по умолчанию
-                        document.getElementById('issName').textContent = 'Пользователь';
-                        document.getElementById('issUsername').textContent = '@неизвестен';
-                        document.getElementById('issRegistrationDate').textContent = 'Неизвестно';
-                    }
+                    document.getElementById('issName').textContent = data.name;
+                    document.getElementById('issUsername').textContent = '@' + (data.username || 'не указан');
+                    document.getElementById('issCity').textContent = data.city;
+                    document.getElementById('issRegistrationDate').textContent = data.registration_date;
                 })
-                .catch(error => {
-                    console.log('API request failed:', error);
-                    // Оставляем значения по умолчанию
-                    document.getElementById('issName').textContent = 'Пользователь';
+                .catch(() => {
+                    document.getElementById('issName').textContent = 'Профиль недоступен';
                     document.getElementById('issUsername').textContent = '@неизвестен';
-                    document.getElementById('issRegistrationDate').textContent = 'Неизвестно';
+                    document.getElementById('issRegistrationDate').textContent = '—';
                 });
 
             // Получаем данные о погоде
@@ -186,7 +178,7 @@
                 const botUsername = "Intelligence_playground_bot";
                 const profileLink = `https://t.me/${botUsername}?start=profile_${username}`;
 
-                if (tg.initDataUnsafe?.user) {
+                if (tg?.initData && tg?.initDataUnsafe?.user) {
                     tg.showPopup({
                         title: 'Поделиться профилем',
                         message: 'Ссылка на ваш профиль в ISS:',
@@ -213,7 +205,7 @@
         }
 
         // Установка темы в зависимости от Telegram
-        if (tg.colorScheme === 'dark') {
+        if (tg?.colorScheme === 'dark') {
             document.body.classList.add('dark-theme');
         }
     </script>

@@ -10,6 +10,8 @@
 - Keep YandexGPT HTTP calls off the async message loop and bound connection and read waits.
 - Remove unused web diagnostics from the Mini App. This does not make the canary safe for public deployment.
 
+- Verify Telegram Mini App sessions before serving private profiles or accepting settings updates. Restrict static serving to application assets.
+
 Fixed with assistance from ChatGPT Dots.
 
 
