@@ -4,15 +4,24 @@ See what switching between two AI providers looks like with the same prompt. Thi
 example uses deterministic Groq and Gemini **mocks**, not Telegram or the live
 providers. It does not import or verify the production bot's router.
 
-From a fresh checkout, run this from the repository root with Python 3.10 or
-later (use `py -3` on Windows if `python3` is unavailable):
+### Start from an empty folder
+
+You need Python 3.10 or later. Check your version with `python3 --version` (or
+`py -3 --version` on Windows). Clone the repository with Git:
 
 ```bash
+git clone --depth 1 https://github.com/pavelrakcheev/APAS-Telegram-Bot.git
+cd APAS-Telegram-Bot
 python3 examples/provider_switch_demo.py
 ```
 
-No keys, `.env`, network access, package installation, or Mac are required to run
-the demo. The checkout needs to be downloaded first.
+On Windows, use `py -3 examples/provider_switch_demo.py` if `python3` is unavailable.
+If you do not have Git, use **Code → Download ZIP** on the repository page,
+extract the archive, and open a terminal in the extracted folder that contains
+`examples/`. Then run the same Python command.
+
+An internet connection is needed to download the repository. After that, no
+network access, package installation, `.env`, API keys, or Mac is needed.
 
 Expected output:
 
