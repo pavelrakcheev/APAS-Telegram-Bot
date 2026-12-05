@@ -7,6 +7,9 @@ from Commands.profile import show_shared_profile
 
 
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    message = update.message if update.message is not None else update.effective_message
+    if message is None or not hasattr(message, 'reply_text'):
+        return
     user_id = update.effective_user.id
 
     # Load user data from persistent storage
@@ -15,7 +18,8 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_data = context.user_data
 
     # Check for deep link parameters
-    args = context.args
+    # Callback buttons open the menu, not a deep link from an earlier command.
+    args = context.args if update.message is not None else None
     if args and args[0].startswith('profile_'):
         # Handle profile sharing link
         target_identifier = args[0].replace('profile_', '')
@@ -31,7 +35,7 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     # Check if user is already configured
     if user_data.get('setup_completed', False):
-        await update.message.reply_text("Вы уже настроены! Можете начинать общение или использовать /settings для изменения настроек.")
+        await message.reply_text("Вы уже настроены! Можете начинать общение или использовать /settings для изменения настроек.")
         return
 
     text = ("Привет! Этот бот - полигон для разработки системы APAS, здесь ты общаешься с AI ассистентом в режиме разработки и можешь увидеть как развивается экосистема ИИ сервисов. Для начала нам нужно познакомиться, выбери один из двух видов настройки:")
@@ -42,7 +46,7 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         [InlineKeyboardButton("Гостевой режим", callback_data='guest_mode')]
     ]
     reply_markup = InlineKeyboardMarkup(keyboard)
-    await update.message.reply_text(text, reply_markup=reply_markup)
+    await message.reply_text(text, reply_markup=reply_markup)
 
 
 async def handle_setup_message(update: Update, context: ContextTypes.DEFAULT_TYPE):

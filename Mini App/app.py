@@ -274,31 +274,6 @@ def styles():
     """Отдаем CSS файл"""
     return send_from_directory('.', 'styles.css')
 
-@app.route('/api/debug', methods=['GET'])
-def debug():
-    """Debug endpoint для проверки работы API"""
-    debug_info = {
-        'status': 'ok',
-        'timestamp': '2024-01-01T00:00:00Z',
-        'users_data_file': USERS_DATA_FILE,
-        'file_exists': os.path.exists(USERS_DATA_FILE),
-        'current_dir': os.getcwd(),
-        'files_in_current_dir': os.listdir('.') if os.path.exists('.') else [],
-        'parent_dir': os.path.dirname(__file__),
-        'files_in_parent_dir': os.listdir(os.path.dirname(__file__)) if os.path.exists(os.path.dirname(__file__)) else []
-    }
-
-    if debug_info['file_exists']:
-        try:
-            with open(USERS_DATA_FILE, 'r', encoding='utf-8') as f:
-                users_data = json.load(f)
-            debug_info['users_count'] = len(users_data)
-            debug_info['user_ids'] = list(users_data.keys())
-        except Exception as e:
-            debug_info['file_read_error'] = str(e)
-
-    return jsonify(debug_info)
-
 if __name__ == '__main__':
     # Получаем порт из переменной окружения (для Render.com)
     port = int(os.environ.get('PORT', 5000))

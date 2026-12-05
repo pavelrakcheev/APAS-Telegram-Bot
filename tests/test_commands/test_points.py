@@ -59,7 +59,7 @@ class TestPointsCommand:
         context.user_data = {"is_guest": True}
 
         with patch("Commands.points.load_user_data"):
-            with patch("Commands.points.is_guest_mode", return_value=True):
+            with patch("Commands.guest.is_guest_mode", return_value=True):
                 await points_command(update, context)
 
                 # Should send restricted message
@@ -80,7 +80,7 @@ class TestPointsCommand:
         }
 
         with patch("Commands.points.load_user_data"):
-            with patch("Commands.points.is_guest_mode", return_value=False):
+            with patch("Commands.guest.is_guest_mode", return_value=False):
                 await points_command(update, context)
 
                 update.message.reply_text.assert_called_once()

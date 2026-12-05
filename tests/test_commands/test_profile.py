@@ -21,7 +21,7 @@ class TestProfileCommand:
         update.effective_user.id = 123456
         context.user_data = {"is_guest": True}
 
-        with patch("Commands.profile.is_guest_mode", return_value=True):
+        with patch("Commands.guest.is_guest_mode", return_value=True):
             await profile_command(update, context)
 
             # Should send restricted message
@@ -38,7 +38,7 @@ class TestProfileCommand:
         update.effective_user.id = 123456
         context.user_data = {"setup_completed": False}
 
-        with patch("Commands.profile.is_guest_mode", return_value=False):
+        with patch("Commands.guest.is_guest_mode", return_value=False):
             await profile_command(update, context)
 
             # Should ask to setup profile
@@ -65,7 +65,7 @@ class TestProfileCommand:
             "registration_date": "2024-01-01"
         }
 
-        with patch("Commands.profile.is_guest_mode", return_value=False):
+        with patch("Commands.guest.is_guest_mode", return_value=False):
             with patch("Commands.profile.load_user_data"):
                 await profile_command(update, context)
 
@@ -95,7 +95,7 @@ class TestProfileCommand:
             "iss_play_nickname": "CoolGamer123"
         }
 
-        with patch("Commands.profile.is_guest_mode", return_value=False):
+        with patch("Commands.guest.is_guest_mode", return_value=False):
             with patch("Commands.profile.load_user_data"):
                 await profile_command(update, context)
 

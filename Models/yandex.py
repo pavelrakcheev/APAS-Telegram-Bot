@@ -1,8 +1,11 @@
+import asyncio
+
 import requests
 from src.config import YANDEX_API_KEY
 
 # YandexGPT API configuration
 YANDEX_GPT_URL = "https://llm.api.cloud.yandex.net/foundationModels/v1/completion"
+REQUEST_TIMEOUT = (5, 30)  # Connect and read timeouts in seconds.
 
 def get_yandex_headers():
     """Get headers for YandexGPT API"""
@@ -70,7 +73,13 @@ async def generate_yandex_response(model_config, system_prompt, user_message):
             ]
         }
 
-        response = requests.post(YANDEX_GPT_URL, headers=headers, json=payload)
+        response = await asyncio.to_thread(
+            requests.post,
+            YANDEX_GPT_URL,
+            headers=headers,
+            json=payload,
+            timeout=REQUEST_TIMEOUT,
+        )
         response.raise_for_status()
 
         result = response.json()

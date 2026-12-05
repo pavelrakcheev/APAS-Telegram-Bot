@@ -71,7 +71,7 @@ class TestAdminAccess:
         """Test valid admin access."""
         from shared import check_admin_access
 
-        with patch("shared.TELEGRAM_ID", "123456789"):
+        with patch("shared.TELEGRAM_ID", "123456789"), patch("shared.ADMIN_PASSWORD", "correct_password"):
             result = check_admin_access(123456789, "correct_password")
             assert result is True
 
