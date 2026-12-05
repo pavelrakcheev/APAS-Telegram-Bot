@@ -1,122 +1,145 @@
-from flask import Flask, request, jsonify, send_from_directory
-from flask_cors import CORS
+from functools import wraps
+from hashlib import sha256
+import hmac
 import json
 import os
-from dotenv import load_dotenv
+from pathlib import Path
+import re
 import sys
+import time
+from urllib.parse import parse_qsl
 
+from dotenv import load_dotenv
+from flask import Flask, abort, jsonify, request, send_from_directory
+
+APP_ROOT = Path(__file__).resolve().parent
 load_dotenv()
 
-# Добавляем путь к модулям
-sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'Modules'))
+sys.path.append(str(APP_ROOT.parent / 'Modules'))
 
 try:
     from arc_weather import get_weather_info
     WEATHER_MODULE_AVAILABLE = True
 except ImportError:
     WEATHER_MODULE_AVAILABLE = False
-    print("Warning: arc_weather module not available")
 
-app = Flask(__name__,
-            static_folder='.',
-            static_url_path='')
-CORS(app)  # Разрешаем CORS для всех доменов
+app = Flask(__name__, static_folder=None)
+app.config['MAX_CONTENT_LENGTH'] = 4096
 
-# Путь к файлу с данными пользователей
-# Проверяем несколько возможных путей
-POSSIBLE_PATHS = [
-    os.path.join(os.path.dirname(__file__), 'users_data.json'),       # ./users_data.json (Mini App folder)
-    os.path.join(os.path.dirname(__file__), '..', 'users_data.json'),  # ../users_data.json
-    os.path.join(os.path.dirname(__file__), '..', 'data', 'users_data.json'),  # ../data/users_data.json
-    '/opt/render/project/src/users_data.json',                       # Render.com путь
-    os.path.join(os.getcwd(), 'users_data.json'),                    # Текущая директория
-]
+INIT_DATA_KEY_ENV = 'APAS_TELEGRAM_INIT_DATA_KEY'
+INIT_DATA_MAX_AGE = 3600
+INIT_DATA_FUTURE_SKEW = 30
+SETTINGS = frozenset({
+    'streaming_enabled', 'updates_enabled', 'changes_enabled', 'promo_enabled'
+})
 
-USERS_DATA_FILE = None
-for path in POSSIBLE_PATHS:
-    if os.path.exists(path):
-        USERS_DATA_FILE = path
-        print(f"Found users_data.json at: {path}")
-        break
+POSSIBLE_PATHS = (
+    APP_ROOT / 'users_data.json',
+    APP_ROOT.parent / 'users_data.json',
+    APP_ROOT.parent / 'data' / 'users_data.json',
+    Path('/data/users_data.json'),
+    Path('/opt/render/project/src/users_data.json'),
+    Path.cwd() / 'users_data.json',
+)
+USERS_DATA_FILE = next((path for path in POSSIBLE_PATHS if path.is_file()), POSSIBLE_PATHS[0])
 
-if USERS_DATA_FILE is None:
-    print(f"Warning: users_data.json not found in any of: {POSSIBLE_PATHS}")
-    USERS_DATA_FILE = POSSIBLE_PATHS[0]  # Используем первый путь как fallback
+
+def validate_init_data(raw, key, *, now):
+    """Return the user ID from a fresh Telegram-signed Mini App session."""
+    if not raw or len(raw) > 8192:
+        return None
+    try:
+        pairs = parse_qsl(raw, keep_blank_values=True, strict_parsing=True,
+                          errors='strict', max_num_fields=40)
+        fields = dict(pairs)
+        if len(pairs) != len(fields):
+            return None
+        received_hash = fields.pop('hash')
+        if not re.fullmatch(r'[0-9a-f]{64}', received_hash):
+            return None
+        if any(not re.fullmatch(r'[a-z][a-z0-9_]{0,40}', k) or '\n' in v or '\r' in v
+               for k, v in fields.items()):
+            return None
+        check_string = '\n'.join(f'{name}={value}' for name, value in sorted(fields.items()))
+        expected_hash = hmac.new(key, check_string.encode('utf-8'), sha256).hexdigest()
+        if not hmac.compare_digest(received_hash, expected_hash):
+            return None
+        raw_date = fields['auth_date']
+        if not re.fullmatch(r'[0-9]{1,12}', raw_date):
+            return None
+        age = now - int(raw_date)
+        if not -INIT_DATA_FUTURE_SKEW <= age <= INIT_DATA_MAX_AGE:
+            return None
+        user = json.loads(fields['user'])
+        user_id = user.get('id') if isinstance(user, dict) else None
+        if type(user_id) is not int or not 0 < user_id < 2 ** 52:
+            return None
+        return str(user_id)
+    except (KeyError, ValueError):
+        return None
+
+
+def require_telegram_identity(view):
+    @wraps(view)
+    def protected():
+        key_hex = os.environ.get(INIT_DATA_KEY_ENV, '')
+        if not re.fullmatch(r'[0-9a-fA-F]{64}', key_hex):
+            return jsonify({'error': 'Mini App authentication unavailable'}), 503
+        user_id = validate_init_data(
+            request.headers.get('X-Telegram-Init-Data', ''), bytes.fromhex(key_hex),
+            now=time.time(),
+        )
+        if user_id is None:
+            return jsonify({'error': 'Open this Mini App from Telegram again'}), 401
+        return view(user_id)
+    return protected
+
+
+@app.after_request
+def prevent_private_caching(response):
+    if request.endpoint in {'get_user_profile', 'get_user_settings', 'update_user_settings'}:
+        response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
+def load_profile_store():
+    with Path(USERS_DATA_FILE).open(encoding='utf-8') as fp:
+        data = json.load(fp)
+    if not isinstance(data, dict):
+        raise ValueError('Invalid profile store')
+    return data
+
+
+def format_registration_date(value):
+    raw = str(value)
+    if raw.isdecimal():
+        try:
+            timestamp = int(raw)
+            if timestamp > 10 ** 10:
+                timestamp /= 1000
+            return time.strftime('%d.%m.%Y', time.localtime(timestamp))
+        except (OverflowError, OSError, ValueError):
+            return 'Не указано'
+    return raw
+
 
 @app.route('/api/user-profile', methods=['GET'])
-def get_user_profile():
-    """
-    API endpoint для получения данных профиля пользователя
-    Ожидает user_id в query параметрах
-    """
-    user_id = request.args.get('user_id')
-
-    if not user_id:
-        print(f"API Error: user_id parameter missing")
-        return jsonify({'error': 'user_id is required'}), 400
-
-    print(f"API Request: Getting profile for user_id {user_id}")
-
+@require_telegram_identity
+def get_user_profile(user_id):
     try:
-        # Загружаем данные пользователей
-        if os.path.exists(USERS_DATA_FILE):
-            with open(USERS_DATA_FILE, 'r', encoding='utf-8') as f:
-                users_data = json.load(f)
-            print(f"Users data loaded successfully, {len(users_data)} users found")
-        else:
-            print(f"API Error: users_data.json not found at {USERS_DATA_FILE}")
-            return jsonify({'error': 'User data not found'}), 404
-
-        # Ищем пользователя
-        if user_id not in users_data:
-            print(f"API Error: User {user_id} not found in users_data")
-            print(f"Available users: {list(users_data.keys())}")
-            return jsonify({'error': 'User not found'}), 404
-
-        user_data = users_data[user_id]
-        print(f"User data found: {user_data}")
-
-        # Проверяем, что пользователь завершил настройку
-        if not user_data.get('setup_completed', False):
-            print(f"API Error: User {user_id} profile not completed")
-            return jsonify({'error': 'User profile not completed'}), 403
-
-        # Форматируем дату регистрации
-        reg_date_raw = user_data.get('registration_date', 'Не указано')
-        if reg_date_raw != 'Не указано' and str(reg_date_raw).isdigit():
-            # Если это timestamp, конвертируем в дату
-            import time
-            # Проверяем, является ли timestamp в секундах или миллисекундах
-            timestamp = int(reg_date_raw)
-            if timestamp > 1e10:  # Если timestamp в миллисекундах
-                timestamp = timestamp / 1000
-            try:
-                reg_date = time.strftime('%d.%m.%Y', time.localtime(timestamp))
-            except:
-                reg_date = str(reg_date_raw)
-        else:
-            reg_date = str(reg_date_raw)
-
-        # Формируем ответ с данными профиля
-        profile_data = {
-            'name': user_data.get('name', 'Не указано'),
-            'username': user_data.get('username', ''),
-            'age': user_data.get('age', 'Не указано'),
-            'city': user_data.get('city', 'Не указано'),
-            'registration_date': reg_date,
-            'total_reports': user_data.get('total_reports', 0),
-            'active_reports': user_data.get('active_reports', 0),
-            'resolved_reports': user_data.get('resolved_reports', 0)
-        }
-
-        print(f"API Response: {profile_data}")
-        return jsonify(profile_data)
-
-    except Exception as e:
-        print(f"API Error: {str(e)}")
-        import traceback
-        traceback.print_exc()
-        return jsonify({'error': str(e)}), 500
+        profile = load_profile_store().get(user_id)
+    except (OSError, ValueError):
+        return jsonify({'error': 'Profile store unavailable'}), 503
+    if not isinstance(profile, dict) or not profile.get('setup_completed'):
+        return jsonify({'error': 'Complete your ISS profile in the bot'}), 404
+    return jsonify({
+        'name': profile.get('name', 'Не указано'),
+        'username': profile.get('username', ''),
+        'city': profile.get('city', 'Не указано'),
+        'registration_date': format_registration_date(
+            profile.get('registration_date', 'Не указано')
+        ),
+    })
 
 @app.route('/api/weather', methods=['GET'])
 def get_weather():
@@ -170,109 +193,75 @@ def get_weather():
         })
 
 @app.route('/api/user-settings', methods=['GET'])
-def get_user_settings():
-    """
-    API endpoint для получения настроек пользователя
-    """
-    user_id = request.args.get('user_id')
-
-    if not user_id:
-        return jsonify({'error': 'user_id is required'}), 400
-
+@require_telegram_identity
+def get_user_settings(user_id):
     try:
-        # Загружаем данные пользователей
-        if os.path.exists(USERS_DATA_FILE):
-            with open(USERS_DATA_FILE, 'r', encoding='utf-8') as f:
-                users_data = json.load(f)
-        else:
-            return jsonify({'error': 'User data not found'}), 404
+        profile = load_profile_store().get(user_id)
+    except (OSError, ValueError):
+        return jsonify({'error': 'Profile store unavailable'}), 503
+    if not isinstance(profile, dict) or not profile.get('setup_completed'):
+        return jsonify({'error': 'Complete your ISS profile in the bot'}), 404
+    return jsonify({setting: profile.get(setting) is not False for setting in SETTINGS})
 
-        # Ищем пользователя
-        if user_id not in users_data:
-            # Возвращаем настройки по умолчанию для новых пользователей
-            return jsonify({
-                'streaming_enabled': True,
-                'updates_enabled': True,
-                'changes_enabled': True,
-                'promo_enabled': True
-            })
-
-        user_data = users_data[user_id]
-
-        # Возвращаем настройки пользователя
-        settings = {
-            'streaming_enabled': user_data.get('streaming_enabled', True),
-            'updates_enabled': user_data.get('updates_enabled', True),
-            'changes_enabled': user_data.get('changes_enabled', True),
-            'promo_enabled': user_data.get('promo_enabled', True)
-        }
-
-        print(f"Settings API Response: {settings}")
-        return jsonify(settings)
-
-    except Exception as e:
-        print(f"Settings API Error: {str(e)}")
-        return jsonify({'error': str(e)}), 500
 
 @app.route('/api/user-settings', methods=['POST'])
-def update_user_settings():
-    """
-    API endpoint для обновления настроек пользователя
-    """
+@require_telegram_identity
+def update_user_settings(user_id):
+    data = request.get_json(silent=True)
+    if (not isinstance(data, dict) or set(data) != {'setting', 'value'}
+        or not isinstance(data['setting'], str)
+        or data['setting'] not in SETTINGS or type(data['value']) is not bool):
+        return jsonify({'error': 'A supported boolean setting is required'}), 400
     try:
-        data = request.get_json()
-
-        if not data or 'user_id' not in data or 'setting' not in data:
-            return jsonify({'error': 'user_id, setting, and value are required'}), 400
-
-        user_id = data['user_id']
-        setting = data['setting']
-        value = data['value']
-
-        # Загружаем данные пользователей
-        if os.path.exists(USERS_DATA_FILE):
-            with open(USERS_DATA_FILE, 'r', encoding='utf-8') as f:
-                users_data = json.load(f)
-        else:
-            return jsonify({'error': 'User data not found'}), 404
-
-        # Инициализируем данные пользователя, если их нет
-        if user_id not in users_data:
-            users_data[user_id] = {}
-
-        # Обновляем настройку
-        users_data[user_id][setting] = value
-
-        # Сохраняем обновленные данные
-        with open(USERS_DATA_FILE, 'w', encoding='utf-8') as f:
-            json.dump(users_data, f, ensure_ascii=False, indent=2)
-
-        print(f"Settings updated for user {user_id}: {setting} = {value}")
+        users = load_profile_store()
+        profile = users.get(user_id)
+        if not isinstance(profile, dict) or not profile.get('setup_completed'):
+            return jsonify({'error': 'Complete your ISS profile in the bot'}), 404
+        profile[data['setting']] = data['value']
+        # The canary still uses a shared JSON store. Keep an individual rewrite atomic.
+        path = Path(USERS_DATA_FILE)
+        import tempfile
+        with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=path.parent,
+                                         delete=False) as fp:
+            temporary_path = Path(fp.name)
+            try:
+                json.dump(users, fp, ensure_ascii=False, indent=2)
+                fp.flush()
+                fp.close()
+                temporary_path.replace(path)
+            finally:
+                temporary_path.unlink(missing_ok=True)
         return jsonify({'success': True})
+    except (OSError, ValueError):
+        return jsonify({'error': 'Settings save failed'}), 503
 
-    except Exception as e:
-        print(f"Settings Update API Error: {str(e)}")
-        return jsonify({'error': str(e)}), 500
+
+@app.route('/src/<name>')
+def icons(name):
+    if name not in {'iss.svg', 'points.svg'}:
+        abort(404)
+    return send_from_directory(APP_ROOT / 'src', name)
+
 
 @app.route('/points')
 def points():
     """Отдаем страницу Points"""
-    return send_from_directory('.', 'points.html')
+    return send_from_directory(APP_ROOT, 'points.html')
 
 @app.route('/settings')
 def settings():
     """Отдаем страницу Settings"""
-    return send_from_directory('.', 'settings.html')
+    return send_from_directory(APP_ROOT, 'settings.html')
 
 @app.route('/')
 def index():
     """Отдаем статический HTML файл"""
-    return send_from_directory('.', 'index.html')
+    return send_from_directory(APP_ROOT, 'index.html')
 
 @app.route('/styles.css')
 def styles():
     """Отдаем CSS файл"""
-    return send_from_directory('.', 'styles.css')
+    return send_from_directory(APP_ROOT, 'styles.css')
 
 if __name__ == '__main__':
     # Получаем порт из переменной окружения (для Render.com)
