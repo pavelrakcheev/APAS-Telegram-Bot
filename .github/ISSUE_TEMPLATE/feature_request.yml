@@ -1,27 +1,22 @@
-name: "💡 Идея / Улучшение"
-description: Предложить новую функцию или улучшение
+name: Feature request
+description: Suggest an improvement for APAS.
 title: "[Feature] "
 labels: [enhancement]
 body:
   - type: textarea
-    id: idea
+    id: problem
     attributes:
-      label: Идея
-      description: Что предлагаете и зачем?
+      label: What problem are you trying to solve?
+      description: Tell us who would benefit and what they cannot do today.
     validations:
       required: true
   - type: textarea
-    id: component
+    id: idea
     attributes:
-      label: К каким компонентам относится
-      description: ISS, ISS Play, ISS Points, Mini App, Alice, Blum, One Core API и т.д.
-      placeholder: "например, ISS Play — реальная игра «Крестики-Нолики»"
-    validations:
-      required: false
+      label: Proposed change
+      description: Describe the smallest change that would solve the problem, if you have one.
   - type: textarea
-    id: notes
+    id: verification
     attributes:
-      label: Дополнительно
-      description: Связанные проблемы из KNOWN-ISSUES, наброски решения
-    validations:
-      required: false
+      label: How could we verify it?
+      description: If possible, suggest a credential-free example. Do not include private data or secrets.
