@@ -29,6 +29,6 @@ python3 examples/provider_switch_demo.py --prompt "Show my options"
 python3 -m unittest discover -s tests -p test_offline_provider_demo.py
 ```
 
-For the separate live bot setup, see [SETUP.md](SETUP.md).
+For the real bot's architecture, see [ARCHITECTURE.md](ARCHITECTURE.md). Live deployment is out of this quickstart's scope; review the [security policy](https://github.com/pavelrakcheev/APAS-Telegram-Bot/blob/main/SECURITY.md) before considering it.
 
 *Built with assistance from ChatGPT Dots.*
