@@ -8,7 +8,7 @@
 
 APAS (Adaptive Analytic Predictive System) is a Python-based Telegram bot that brings Groq, Google Gemini, and YandexGPT into one interface. A small early pilot used the bot mainly to try different AI providers. Some testers also created **ISS** (Intelligence Social System) profiles and explored the in-bot social features.
 
-[Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [License](LICENSE)
+[Use cases](docs/USE_CASES.md) · [Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [License](LICENSE)
 
 > [!WARNING]
 > **0.1.0-canary is a historical prototype, not a production-ready release.** It has unresolved security and privacy issues, and providers may have changed since this snapshot. Do not expose it to the public internet or use it with real user data, personal conversations, or production credentials. Review the [security policy](SECURITY.md) before considering any runtime evaluation.
