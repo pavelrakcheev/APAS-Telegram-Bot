@@ -22,6 +22,10 @@ APAS (Adaptive Analytic Predictive System) is a Python-based Telegram bot that b
 | ISS.ME | A Flask-based Telegram Mini App prototype for profiles and settings. Not ready for public deployment. |
 | APAS Connect | Separate experimental desktop components. Not required to study the Telegram bot and not part of a recommended setup. |
 
+## Try APAS offline
+
+Run the [offline quickstart](docs/QUICKSTART.md) to compare two simulated providers. No tokens, packages, or Telegram account are required. If you are working with a coding agent, start with [AGENTS.md](AGENTS.md).
+
 ## Start with the code
 
 - [main.py](main.py) registers Telegram handlers and dispatches messages.
