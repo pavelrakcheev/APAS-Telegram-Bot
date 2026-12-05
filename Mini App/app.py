@@ -274,6 +274,7 @@ def styles():
     """Отдаем CSS файл"""
     return send_from_directory('.', 'styles.css')
 
+if __name__ == '__main__':
     # Получаем порт из переменной окружения (для Render.com)
     port = int(os.environ.get('PORT', 5000))
     # Слушаем на всех интерфейсах (для production)
