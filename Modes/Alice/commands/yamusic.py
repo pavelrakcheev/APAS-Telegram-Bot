@@ -346,10 +346,6 @@ def get_yandex_music_api(user_id: Optional[str] = None) -> YandexMusicAPI:
     return YandexMusicAPI(user_id)
 
 
-# Глобальный экземпляр API для анонимного доступа
-yandex_music_api = YandexMusicAPI()
-
-
 def format_track_info(track: Dict) -> str:
     """Форматировать информацию о треке"""
     duration_min = track['duration'] // 60000

@@ -1,5 +1,18 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- Restore guest back and sign-up navigation from inline buttons.
+- Preserve Alice mode and its selected model after reloading stored state.
+- Fix Alice mode import on case-sensitive filesystems and avoid a music API call at startup.
+- Keep YandexGPT HTTP calls off the async message loop and bound connection and read waits.
+- Remove unused web diagnostics from the Mini App. This does not make the canary safe for public deployment.
+
+Fixed with assistance from ChatGPT Dots.
+
+
 Все заметные изменения проекта APAS будут задокументированы в этом файле.
 
 Формат основан на [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),

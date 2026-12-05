@@ -49,7 +49,7 @@ async def guest_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     save_user_data(context, user_id)
 
     text = ("Вы в режиме гостя!\n"
-            "- В данном режиме ваши данные не сохраняются.\n"
+            "- Гостевой режим не создаёт профиль ISS.\n"
             "- ИИ работает в ограниченном режиме\n"
             "- Доступ к ISS отсутствует\n\n"
             "Доступные команды:\n"
@@ -105,18 +105,8 @@ async def handle_guest_callback(update: Update, context: ContextTypes.DEFAULT_TY
         await commands_command(update, context)
 
     elif data == 'guest_signup':
-        # Начать регистрацию - перейти к /start
         from Commands.start import start_command
-        # Создам временный update для start_command
-        class TempUpdate:
-            def __init__(self, original_update):
-                self.callback_query = None
-                self.message = original_update.callback_query.message
-                self.effective_user = original_update.effective_user
-                self.effective_chat = original_update.effective_chat
-
-        temp_update = TempUpdate(update)
-        await start_command(temp_update, context)
+        await start_command(update, context)
 
 
 def is_guest_mode(user_data):

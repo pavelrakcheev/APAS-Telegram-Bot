@@ -4,15 +4,6 @@ from telegram import Update, InlineKeyboardMarkup, InlineKeyboardButton, ReplyKe
 from telegram.ext import ContextTypes
 from Models.yandex import generate_yandex_response, YANDEX_MODELS
 
-# Import Yandex Music
-import importlib.util
-import os
-
-yamusic_path = os.path.join(os.path.dirname(__file__), 'Commands', 'yamusic.py')
-spec = importlib.util.spec_from_file_location("yamusic", yamusic_path)
-yamusic = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(yamusic)
-process_music_command = yamusic.process_music_command
 
 # Файл для сохранения состояния Алисы
 ALICE_STATE_FILE = "data/alice_states.json"
@@ -77,14 +68,20 @@ def save_alice_states():
 
 def load_alice_states():
     """Загружает состояния Алисы из файла"""
-    global alice_states
+    loaded_states = {}
     try:
         if os.path.exists(ALICE_STATE_FILE):
             with open(ALICE_STATE_FILE, 'r', encoding='utf-8') as f:
-                alice_states = json.load(f)
-    except Exception as e:
+                raw_states = json.load(f)
+            if isinstance(raw_states, dict):
+                # JSON object keys are strings; Telegram supplies integer user IDs.
+                for user_id, state in raw_states.items():
+                    if user_id.isascii() and user_id.isdecimal() and isinstance(state, dict):
+                        loaded_states[int(user_id)] = state
+    except (OSError, ValueError) as e:
         print(f"Error loading Alice states: {e}")
-        alice_states = {}
+    alice_states.clear()
+    alice_states.update(loaded_states)
 
 # Загружаем состояния при импорте модуля
 load_alice_states()
@@ -214,6 +211,8 @@ async def process_alice_ai_response(update: Update, context: ContextTypes.DEFAUL
     if is_music_query:
         # Обрабатываем как музыкальный запрос
         try:
+            from .commands.yamusic import process_music_command
+
             music_response = await process_music_command(user_message, str(user_id))
             await update.message.reply_text(music_response, parse_mode='Markdown')
             return

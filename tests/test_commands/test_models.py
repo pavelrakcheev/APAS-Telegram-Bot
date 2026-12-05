@@ -60,6 +60,7 @@ class TestModelsCallback:
         update = AsyncMock()
         context = AsyncMock()
 
+        update.callback_query.message.photo = ()
         update.callback_query.from_user.id = 123456
         update.callback_query.data = "models_provider_groq"
         context.user_data = {"selected_model": "groq_gpt_oss_120b"}
@@ -79,6 +80,7 @@ class TestModelsCallback:
         update = AsyncMock()
         context = AsyncMock()
 
+        update.callback_query.message.photo = ()
         update.callback_query.from_user.id = 123456
         update.callback_query.data = "models_provider_google"
         context.user_data = {"selected_model": "groq_gpt_oss_120b"}
